@@ -1,0 +1,5 @@
+# Only direct dependencies; application and record backend use Python's stdlib.
+pillow>=11,<13
+pillow-heif>=0.22,<2
+pymupdf>=1.25,<2
+pywebpush>=2,<3

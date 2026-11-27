@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry pending meal estimates and drain the Antigravity queue
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=meal-analysis.service
+
+[Install]
+WantedBy=timers.target

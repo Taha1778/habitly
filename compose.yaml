@@ -1,0 +1,136 @@
+name: habitly
+x-common: &common
+  image: habitly:local
+  build:
+    context: .
+    target: runtime
+  restart: unless-stopped
+  init: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  environment: &environment
+    TZ: ${TZ:-Africa/Cairo}
+    HABITLY_TIMEZONE: ${HABITLY_TIMEZONE:-Africa/Cairo}
+    MEAL_DATA_DIR: /data/meals
+    HABITLY_STATE_DIR: /data/state
+    HABITLY_BACKEND_URL: http://backend:8765
+    HABITLY_PUBLIC_URL: ${HABITLY_PUBLIC_URL:-}
+    HABITLY_HOT_RELOAD: "0"
+  volumes: &data
+    - meals:/data/meals
+    - state:/data/state
+
+x-ai: &ai
+  <<: *common
+  profiles: [ai]
+  depends_on:
+    backend: {condition: service_healthy}
+  environment:
+    <<: *environment
+    MEAL_ANTIGRAVITY_BIN: /usr/local/bin/agy
+    MEAL_AI_TIMEOUT: ${MEAL_AI_TIMEOUT:-150}
+  volumes:
+    - meals:/data/meals
+    - state:/data/state
+    - type: bind
+      source: ${ANTIGRAVITY_BIN_PATH:-./private/agy}
+      target: /usr/local/bin/agy
+      read_only: true
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${ANTIGRAVITY_AUTH_PATH:-./private/gemini}
+      target: /home/habitly/.gemini
+      bind: {create_host_path: false}
+
+services:
+  backend:
+    <<: *common
+    command: [python, backend/app.py, --host, 0.0.0.0, --port, "8765", --data-dir, /data/meals]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/targets', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  web:
+    <<: *common
+    command: [python, server.py]
+    environment:
+      <<: *environment
+      HABITLY_HOST: 0.0.0.0
+      HABITLY_PORT: "18965"
+      HABITLY_VOICE_URL: http://voice:18966
+      HABITLY_VAPID_PUBLIC_KEY: ${HABITLY_VAPID_PUBLIC_KEY:-}
+      HABITLY_VAPID_PRIVATE_KEY: ${HABITLY_VAPID_PRIVATE_KEY:-}
+      HABITLY_VAPID_SUBJECT: ${HABITLY_VAPID_SUBJECT:-mailto:you@example.com}
+    ports: ["${HABITLY_BIND:-127.0.0.1}:${HABITLY_HTTP_PORT:-18965}:18965"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18965/api/app-version', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  notifications:
+    <<: *common
+    command: [python, notification_worker.py]
+    environment:
+      <<: *environment
+      HABITLY_VAPID_PUBLIC_KEY: ${HABITLY_VAPID_PUBLIC_KEY:-}
+      HABITLY_VAPID_PRIVATE_KEY: ${HABITLY_VAPID_PRIVATE_KEY:-}
+      HABITLY_VAPID_SUBJECT: ${HABITLY_VAPID_SUBJECT:-mailto:you@example.com}
+    depends_on:
+      backend: {condition: service_healthy}
+  chat-worker:
+    <<: *ai
+    command: [python, chat_worker.py]
+  inbody-worker:
+    <<: *ai
+    command: [python, inbody_worker.py]
+  analysis-worker:
+    <<: *ai
+    command: [python, docker/analysis_worker.py]
+  voice:
+    <<: *common
+    profiles: [voice]
+    image: habitly-voice:local
+    build:
+      context: .
+      target: voice
+    command: [python, docker/start_voice.py]
+    environment:
+      <<: *environment
+      HABITLY_VOICE_HOST: 0.0.0.0
+      HABITLY_MODEL_DIR: /data/models
+    volumes:
+      - models:/data/models
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18966/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+  nightscout-sync:
+    <<: *common
+    profiles: [nightscout]
+    command: [python, docker/nightscout_sync.py]
+    environment:
+      <<: *environment
+      NIGHTSCOUT_URL: ${NIGHTSCOUT_URL:-}
+      NIGHTSCOUT_API_TOKEN: ${NIGHTSCOUT_API_TOKEN:-}
+      NIGHTSCOUT_SYNC_SECONDS: ${NIGHTSCOUT_SYNC_SECONDS:-300}
+    depends_on:
+      backend: {condition: service_healthy}
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, --protocol, http2, --url, "http://web:18965"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      web: {condition: service_healthy}
+
+volumes:
+  meals:
+  state:
+  models:
