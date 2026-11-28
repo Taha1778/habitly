@@ -22,6 +22,11 @@ let mode='normal',calls=[],peak=0,active=0;
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async input=>{
  const url=new URL(String(input));calls.push(url);
+ if(url.hostname==='world.openfoodfacts.org'){
+  const code=url.pathname.split('/').at(-1);
+  if(mode==='off-missing')return Response.json({status:0});
+  return Response.json({status:1,product:{code,product_name:'Fictional scanned food',brands:'Fixture',nutriments:mode==='off-partial'?{'energy-kcal_100g':0}:{'energy-kcal_100g':200,carbohydrates_100g:30,proteins_100g:5,fat_100g:7,fiber_100g:2}}});
+ }
  assert.equal(url.hostname,'api.nal.usda.gov','Unexpected external request');
  assert.equal(url.searchParams.get('api_key'),'FICTIONAL_TEST_KEY','Fixture must never use a real API key');
  if(mode==='rate')return new Response('{}',{status:429});
@@ -49,7 +54,7 @@ try{
  await check('food08 edible grams scale per100g totals exactly',()=>{const out=recipeTotals([{macros:values,grams:250}],1);assert.equal(out.total.calories_kcal,325);assert.equal(out.total.carbs_g,70);assert.equal(out.total_weight_g,250);assert.deepEqual(out.per_100g,values);});
  await check('food09 recipe totals and per serving divide actual combined ingredients',()=>{const out=recipeTotals([{macros:values,grams:200},{macros:values,grams:100}],3);assert.equal(out.total.calories_kcal,390);assert.equal(out.per_serving.calories_kcal,130);assert.equal(out.per_serving.carbs_g,28);assert.equal(out.complete,true);});
  await check('food10 missing one ingredient nutrient propagates uncertainty',()=>{const out=recipeTotals([{macros:values,grams:100},{macros:{...values,fiber_g:null},grams:100}],2);assert.equal(out.total.fiber_g,null);assert.equal(out.per_serving.fiber_g,null);assert.equal(out.per_100g.fiber_g,null);assert.equal(out.total.carbs_g,56);assert.equal(out.complete,false);});
- await check('food11 MCP lists all three ordinary food tools',async()=>{const out=await client.listTools();assert.deepEqual(out.tools.map(t=>t.name).sort(),['analyzeRecipe','getFoodNutrition','searchFoods']);});
+ await check('food11 MCP lists ordinary food and scanned product tools',async()=>{const out=await client.listTools();assert.deepEqual(out.tools.map(t=>t.name).sort(),['analyzeRecipe','getFoodNutrition','lookupProductBarcode','searchFoods']);});
  await check('food12 cooked food search forwards preparation with overfetch and no rejected dataType filter',async()=>{const out=await call('searchFoods',{query:'rice cooked',limit:3});assert.ok(!out.isError);assert.equal(out.data.items[0].name,'Fictional rice, cooked');const request=calls.at(-1);assert.equal(request.searchParams.get('query'),'rice cooked');assert.equal(request.searchParams.get('pageSize'),'12');assert.equal(request.searchParams.has('dataType'),false);});
  await check('food13 MCP food lookup declares per100g basis and canonical units',async()=>{const out=await call('getFoodNutrition',{source:'usda',id:'9101'});assert.ok(!out.isError);assert.equal(out.data.basis,'per_100_g');assert.deepEqual(out.data.macros,values);});
  await check('food14 MCP recipe uses selected IDs actual grams and servings',async()=>{const out=await call('analyzeRecipe',{ingredients:[{source:'usda',id:'9101',grams:250},{source:'usda',id:'9102',grams:50}],servings:2});assert.ok(!out.isError);assert.equal(out.data.total_weight_g,300);assert.equal(out.data.total.calories_kcal,390);assert.equal(out.data.per_serving.calories_kcal,195);assert.equal(out.data.per_100g.calories_kcal,130);});
@@ -67,6 +72,16 @@ try{
  await check('food26 recipe provider requests bounded to four in flight',async()=>{mode='slow';peak=0;try{const out=await call('analyzeRecipe',{ingredients:Array.from({length:8},(_,i)=>({source:'usda',id:String(9800+i),grams:10})),servings:1});assert.ok(!out.isError);assert.ok(peak<=4);assert.ok(peak>=2);}finally{mode='normal';}});
  await check('food27 malformed provider JSON returns tool failure',async()=>{mode='malformed';try{const out=await call('getFoodNutrition',{source:'usda',id:'9994'});assert.equal(out.isError,true);}finally{mode='normal';}});
  await check('food28 generic search excludes branded and experimental foods and respects limit',async()=>{mode='mixed-search';try{const out=await call('searchFoods',{query:'cooked rice',limit:2});assert.ok(!out.isError);assert.equal(out.data.items.length,2);assert.deepEqual(out.data.items.map(f=>f.data_type),['Foundation','SR Legacy']);assert.ok(out.data.items.every(f=>!['Branded','Experimental'].includes(f.data_type)));assert.equal(calls.at(-1).searchParams.get('pageSize'),'8');}finally{mode='normal';}});
+ await check('barcode01 exact EAN13 lookup returns matched food',async()=>{const out=await call('lookupProductBarcode',{barcode:'3017620422003'});assert.ok(!out.isError);assert.equal(out.data.name,'Fictional scanned food');assert.equal(out.data.id,'3017620422003');});
+ await check('barcode02 scanned nutrition declares per100g basis',async()=>{const out=await call('lookupProductBarcode',{barcode:'3017620422003'});assert.equal(out.data.basis,'per_100_g');assert.equal(out.data.macros.calories_kcal,200);assert.equal(out.data.macros.carbs_g,30);});
+ await check('barcode03 source is actual Open Food Facts',async()=>{const out=await call('lookupProductBarcode',{barcode:'3017620422003'});assert.equal(out.data.source,'openfoodfacts');assert.equal(out.data.url,'https://world.openfoodfacts.org/product/3017620422003');});
+ await check('barcode04 leading zero UPC retained exactly',async()=>{const out=await call('lookupProductBarcode',{barcode:'036000291452'});assert.ok(!out.isError);assert.equal(out.data.id,'036000291452');assert.ok(calls.at(-1).pathname.endsWith('/036000291452'));});
+ await check('barcode05 EAN8 supported',async()=>{const out=await call('lookupProductBarcode',{barcode:'96385074'});assert.ok(!out.isError);assert.equal(out.data.id,'96385074');});
+ await check('barcode06 malformed code cannot trigger provider access',async()=>{await rejected('lookupProductBarcode',{barcode:'abc<script>'});await rejected('lookupProductBarcode',{barcode:'123'});});
+ await check('barcode07 bad checksum fails without provider access',async()=>{const count=calls.length;const out=await call('lookupProductBarcode',{barcode:'3017620422004'});assert.equal(out.isError,true);assert.equal(calls.length,count);});
+ await check('barcode08 absent product is an explicit failure',async()=>{mode='off-missing';try{const out=await call('lookupProductBarcode',{barcode:'4006381333931'});assert.equal(out.isError,true);assert.equal(out.data.macros,undefined);}finally{mode='normal';}});
+ await check('barcode09 incomplete label keeps unknown nutrients null',async()=>{mode='off-partial';try{const out=await call('lookupProductBarcode',{barcode:'5901234123457'});assert.ok(!out.isError);assert.equal(out.data.macros.calories_kcal,0);assert.equal(out.data.macros.fiber_g,null);assert.equal(out.data.macros.protein_g,null);}finally{mode='normal';}});
+ await check('barcode10 repeat exact lookup uses cache',async()=>{const count=calls.length;await call('lookupProductBarcode',{barcode:'3017620422003'});assert.equal(calls.length,count);});
 }finally{await client.close();await server.close();globalThis.fetch=originalFetch;await rm(temp,{recursive:true,force:true});}
 const outdir=resolve(root,'.impeccable/review/nutrition');await mkdir(outdir,{recursive:true});await writeFile(resolve(outdir,'food-results.json'),JSON.stringify(results,null,2));
 console.log(JSON.stringify({passed:results.filter(r=>r.status==='passed').length,failed:results.filter(r=>r.status==='failed').length}));

@@ -32,10 +32,10 @@ class Nutrition(unittest.TestCase):
  def settings(self):
   args=self.commands[-1][0][0];return json.loads(args[args.index('--settings')+1])
  def test_01_non_nutrition_keeps_all_mcp_denied(self):self.run_job(False);self.assertIn('mcp(*)',self.settings()['permissions']['deny']);self.assertIsNone(self.workspace)
- def test_02_nutrition_allows_only_verified_tools(self):self.run_job();self.assertEqual(self.settings()['permissions']['allow'],['mcp(nutri-mcp/'+name+')' for name in ['searchFoods','getFoodNutrition','analyzeRecipe']])
+ def test_02_nutrition_allows_only_verified_tools(self):self.run_job();self.assertEqual(self.settings()['permissions']['allow'],['mcp(nutri-mcp/'+name+')' for name in ['searchFoods','getFoodNutrition','analyzeRecipe','lookupProductBarcode']])
  def test_03_other_global_servers_remain_denied(self):
   config=self.folder/'.gemini/config';config.mkdir(parents=True);(config/'mcp_config.json').write_text(json.dumps({'mcpServers':{'other':{},'nutri-mcp':{}}}));self.run_job();self.assertIn('mcp(other/*)',self.settings()['permissions']['deny'])
- def test_04_workspace_discovery_exposes_three_food_tools(self):self.run_job();self.assertEqual(self.workspace['mcpServers']['nutri-mcp']['enabledTools'],['searchFoods','getFoodNutrition','analyzeRecipe'])
+ def test_04_workspace_discovery_exposes_food_and_barcode_tools(self):self.run_job();self.assertEqual(self.workspace['mcpServers']['nutri-mcp']['enabledTools'],['searchFoods','getFoodNutrition','analyzeRecipe','lookupProductBarcode'])
  def test_05_food_tools_eager_without_outside_file_access(self):
   self.run_job();self.assertFalse(self.settings()['allowNonWorkspaceAccess']);self.assertTrue(all(v['eager'] for v in self.workspace['mcpServers']['nutri-mcp']['tools'].values()))
  def test_06_unapproved_tools_require_review(self):self.run_job();self.assertEqual(self.settings()['toolPermission'],'request-review')

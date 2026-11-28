@@ -13,6 +13,7 @@ from urllib.parse import urlsplit, parse_qs, unquote
 from runtime_config import load_env, timezone_name
 load_env()
 import notification_store
+import chat_media
 import chat_engine
 import inbody_store
 
@@ -167,6 +168,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(503, b'{"error":"Voice transcription is unavailable. Retry your recording shortly."}', 'application/json')
             finally:
                 connection.close()
+        if path.startswith('/api/chat/photos/') and self.command in ('GET','HEAD'):
+            try:
+                photo=chat_engine.photo_path(path.removeprefix('/api/chat/photos/'))
+                return self.reply(200,photo.read_bytes(),'image/jpeg')
+            except (ValueError,FileNotFoundError):
+                return self.reply(404,b'Photo not found.','text/plain')
         if path in ('/api/chat', '/api/chat/retry'):
             try:
                 if self.command == 'GET' and path == '/api/chat':
@@ -175,22 +182,26 @@ class Handler(BaseHTTPRequestHandler):
                     status = 200
                 elif self.command == 'POST':
                     raw = self.read_body()
-                    if len(raw) > 30000:
-                        raise ValueError('Your message is too long.')
-                    data = json.loads(raw)
+                    photos=[]
+                    if self.headers.get('Content-Type','').startswith('multipart/form-data') and path=='/api/chat':
+                        data,photos=chat_media.parse(raw,self.headers['Content-Type'])
+                    else:
+                        if len(raw) > 30000: raise ValueError('Your message is too long.')
+                        data = json.loads(raw)
                     if not isinstance(data, dict):
                         raise ValueError('Invalid chat request.')
                     if path.endswith('/retry'):
                         chat_engine.retry(data.get('conversation_id'), data.get('job_id'))
                         result = {'ok': True}
                     else:
-                        result = {'id': chat_engine.submit(data.get('conversation_id'), data.get('client_id'), data.get('message'))}
+                        result = {'id': chat_engine.submit(data.get('conversation_id'), data.get('client_id'), data.get('message'), photos=photos)}
                     status = 202
                 else:
                     return self.reply(405)
                 return self.reply(status, json.dumps(result).encode(), 'application/json')
-            except (ValueError, TypeError, AttributeError):
-                return self.reply(400, json.dumps({'error': 'Check your message and wait for any current reply before trying again.'}).encode(), 'application/json')
+            except (ValueError, TypeError, AttributeError) as error:
+                detail=str(error) if isinstance(error,ValueError) else 'Check your message and try again.'
+                return self.reply(400, json.dumps({'error': detail[:250]}).encode(), 'application/json')
             except Exception:
                 return self.reply(503, b'{"error":"Chat is temporarily unavailable. Try again shortly."}', 'application/json')
         if path in ('/', '/index.html', '/meals', '/meals/') and self.command in ('GET', 'HEAD'):

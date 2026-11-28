@@ -1,6 +1,6 @@
 # Meal nutrition with Nutri-MCP and Antigravity
 
-Habitly uses Nutri-MCP for **normal meal descriptions, food photos, ingredients and recipes**. Antigravity identifies foods from the attached input, looks up matching nutrition records, and scales macros to the actual or estimated portion. Entering a barcode is not part of this workflow.
+Habitly uses Nutri-MCP for **normal meal descriptions, food photos, ingredients and recipes**. Antigravity identifies foods from the attached input, looks up matching nutrition records, and scales macros to the actual or estimated portion. Chat also supports exact scanned-product lookups.
 
 The skill is `.agents/skills/nutri-mcp/SKILL.md`, also installed in Antigravity's global skills directory. Meal analysis and chat receive its instructions explicitly in their temporary workspaces; they do not depend on slash-command expansion. Existing validated Habitly actions save records. The MCP tools do not write the health database.
 
@@ -12,11 +12,13 @@ The skill is `.agents/skills/nutri-mcp/SKILL.md`, also installed in Antigravity'
 
 Photos do not establish exact ingredients or weight. Antigravity keeps those assumptions and uncertainty visible. Recipe weights are the sum of entered ingredient weights, not a model of cooking water gain/loss. Use matching cooked-food records or the measured final yield when calculating a cooked recipe's density.
 
+`lookupProductBarcode` additionally supports exact scanned-product queries from Chat. It returns verified Open Food Facts macros per 100 g, preserving the original digits. See [Chat capture](CHAT_CAPTURE.md).
+
 ## Source and modifications
 
 The included MIT-licensed source is [charliezstong/nutri-mcp](https://github.com/charliezstong/nutri-mcp), pinned to commit `461c03f05bcd641071e742a76d9ce4c97bebcbdc`. At setup the advertised npm package returned 404, so Habitly builds from this source and its dependency lockfile. `integrations/nutri-mcp/SOURCE.json` records provenance.
 
-Habitly adds `src/habitly-foods.ts` and registers its three tools. This adapter parses real nested USDA nutrient responses, validates units, scales portions and limits recipe requests to four in flight. Original upstream tool implementations are retained but not enabled for the agent. They have inconsistent portion bases and micronutrient conversions; the upstream recipe suggestions are static. Nutritionix is not enabled pending provider validation.
+Habitly adds `src/habitly-foods.ts` and registers its food tools. This adapter parses real nested USDA nutrient responses, validates units, scales portions and limits recipe requests to four in flight. Original upstream tool implementations are retained but not enabled for the agent. They have inconsistent portion bases and micronutrient conversions; the upstream recipe suggestions are static. Nutritionix is not enabled pending provider validation.
 
 ## Credentials
 
@@ -44,7 +46,7 @@ From the project root:
 agy mcp add nutri-mcp python3 "$PWD/automation/nutri_mcp_launcher.py"
 ```
 
-Set the entry's `enabledTools` to `["searchFoods", "getFoodNutrition", "analyzeRecipe"]` in `~/.gemini/config/mcp_config.json`. Habitly creates an equivalent workspace config for each nutrition job, with eager schemas and exact permission rules. The three tools are allowed; commands, file writes, general browsing and other configured MCP servers stay denied. Non-nutrition jobs retain the original MCP denial.
+Set the entry's `enabledTools` to `["searchFoods", "getFoodNutrition", "analyzeRecipe", "lookupProductBarcode"]` in `~/.gemini/config/mcp_config.json`. Habitly creates an equivalent workspace config for each nutrition job, with eager schemas and exact permission rules. These tools are allowed; commands, file writes, general browsing and other configured MCP servers stay denied. Non-nutrition jobs retain the original MCP denial.
 
 For other Antigravity sessions, copy `.agents/skills/nutri-mcp` into `~/.gemini/config/skills/nutri-mcp`. Set `HABITLY_NUTRI_MCP_ENABLED=1`. Optional local paths are `HABITLY_NUTRI_MCP_DIR`, `HABITLY_NODE_BIN` and `HABITLY_NUTRI_SKILL_PATH`; actual machine paths belong in `.env`.
 

@@ -46,6 +46,7 @@ async function foodNutrition(source:'usda'|'openfoodfacts',id:string):Promise<Ra
 export function registerHabitlyFoods(server:McpServer):void{
  const reply=(data:unknown)=>({content:[{type:'text' as const,text:JSON.stringify(data)}]});
  const failure=(error:unknown)=>({isError:true,...reply({error:error instanceof Error?error.message:'Food lookup unavailable.'})});
+ server.tool('lookupProductBarcode','Look up the exact scanned packaged product in Open Food Facts. Returns per100g macros, not a meal portion.',{barcode:z.string().regex(/^(?:\d{8}|\d{12}|\d{13})$/)},async({barcode})=>{try{return reply(await foodNutrition('openfoodfacts',barcode));}catch(error){return failure(error);}});
  server.tool('searchFoods','Search ordinary foods or recipe ingredients by name; match cooked/raw preparation before selecting. USDA when configured, otherwise packaged-food search.',{query:z.string().min(1).max(120),limit:z.number().int().min(1).max(8).default(5)},async({query,limit})=>{
   try{
    if(process.env['USDA_API_KEY']){const data=await usda('foods/search',{query,pageSize:String(limit*4)});return reply({source:'usda',items:(data['foods']??[]).filter((f:Raw)=>['Foundation','SR Legacy','Survey (FNDDS)'].includes(f['dataType'])).slice(0,limit).map((f:Raw)=>({id:String(f['fdcId']),source:'usda',name:f['description'],data_type:f['dataType']})),demo_access:process.env['USDA_API_KEY']==='DEMO_KEY'});}

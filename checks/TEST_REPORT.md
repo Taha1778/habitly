@@ -68,3 +68,7 @@ The new independent feature suites add **139 passing checks**. Repeated glucose 
 ## Food and recipe nutrition skill
 
 [Nutri-MCP verification](NUTRI_MCP_REPORT.md): 13 runner/configuration checks, 28 adapter/MCP checks and a real Antigravity ordinary-food scenario. USDA demo rate limits are documented; the private USDA key has been configured and validated for regular food lookups.
+
+## Chat camera and barcode capture
+
+[Chat capture verification](CHAT_CAPTURE_REPORT.md): 39 media/API checks, 27 browser checks, 10 new exact product lookup checks and two actual Antigravity smoke scenarios passed. All record-changing tests used isolated data. Physical phone camera optics remain unverified.

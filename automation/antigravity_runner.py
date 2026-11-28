@@ -14,7 +14,7 @@ from runtime_config import load_env, data_dir
 load_env()
 
 ANTIGRAVITY = os.environ.get('MEAL_ANTIGRAVITY_BIN') or shutil.which('agy') or str(pathlib.Path.home() / '.local/bin/agy')
-NUTRITION_TOOLS = ['searchFoods','getFoodNutrition','analyzeRecipe']
+NUTRITION_TOOLS = ['searchFoods','getFoodNutrition','analyzeRecipe','lookupProductBarcode']
 TIMEOUT = int(os.environ.get('MEAL_AI_TIMEOUT', '150'))
 SETTINGS = {
     'allowNonWorkspaceAccess': False,

@@ -39,6 +39,7 @@
         }
       }
       // Never discard selected photos or an in-flight form submission.
+      if(window.HabitlyChat?.hasPendingAttachments?.())return;
       const bodyForm=document.querySelector('#body-form');
       if(bodyForm&&!bodyForm.hidden)return;
       if(document.querySelector('#body-upload-button')?.disabled)return;
