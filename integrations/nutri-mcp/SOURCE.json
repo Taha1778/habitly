@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/charliezstong/nutri-mcp",
+  "commit": "461c03f05bcd641071e742a76d9ce4c97bebcbdc",
+  "subdirectory": "packages/core",
+  "license": "MIT",
+  "local_changes": "Added src/habitly-foods.ts and registration in src/server.ts for name-based food search, validated macro normalization and quantity-aware recipe calculation. Original upstream tools remain unmodified and are not exposed to Habitly."
+}

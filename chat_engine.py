@@ -295,7 +295,7 @@ def process(job):
         context = {'conversation': conversation, 'current_request': job['message'], 'database': snapshot()}
         results = []
         for turn in range(3):
-            plan = run_antigravity(INSTRUCTIONS + '\n\n' + json.dumps({**context, 'query_results': results}, ensure_ascii=False), SCHEMA)
+            plan = run_antigravity(INSTRUCTIONS + '\n\n' + json.dumps({**context, 'query_results': results}, ensure_ascii=False), SCHEMA, nutrition=True)
             if not plan['queries']:
                 break
             for query in plan['queries']:

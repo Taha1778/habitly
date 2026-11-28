@@ -100,7 +100,7 @@ def estimate(row):
         f"Package label nutrition per 100 g (when present, use these values as authoritative): {row.get('nutrition_per_100g') or 'not provided'}"
     )
 
-    data = run_antigravity(prompt, SCHEMA, photo_paths)
+    data = run_antigravity(prompt, SCHEMA, photo_paths, nutrition=True)
 
     # A package label is the source for nutrients; Antigravity supplies the missing
     # portion estimate and we scale those label values to that estimated weight.
@@ -405,7 +405,7 @@ def analyze_historical_fiber():
         + json.dumps({"meals": inputs}, ensure_ascii=False)
     )
     try:
-        results = run_antigravity(prompt, schema).get("results", [])
+        results = run_antigravity(prompt, schema, nutrition=True).get("results", [])
     except Exception:
         return 0, len(rows), 0
     expected = {row["meal_id"] for row in rows}

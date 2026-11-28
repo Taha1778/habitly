@@ -64,3 +64,7 @@ The new independent feature suites add **139 passing checks**. Repeated glucose 
 ## Compact InBody upload control
 
 `test_inbody_upload_action.py`: **11/11 checks passed** against the published source with isolated API fixtures, including real file chooser activation, multiple reports, upload failure recovery, manual entry, responsive layouts and source hot reload. Mobile and desktop screenshots were visually inspected. No personal records were modified.
+
+## Food and recipe nutrition skill
+
+[Nutri-MCP verification](NUTRI_MCP_REPORT.md): 13 runner/configuration checks, 28 adapter/MCP checks and a real Antigravity ordinary-food scenario. USDA demo rate limits are documented; the private USDA key has been configured and validated for regular food lookups.

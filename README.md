@@ -34,6 +34,7 @@ The service worker caches the offline page and application icons; health records
 - [Interface design](docs/DESIGN.md)
 - [Docker deployment](docs/DOCKER.md)
 - [Notifications](docs/NOTIFICATIONS.md)
+- [Antigravity nutrition skill and Nutri-MCP](docs/NUTRI_MCP.md)
 - [System test report](checks/TEST_REPORT.md)
 
 ## Development and checks

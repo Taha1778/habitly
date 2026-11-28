@@ -1,4 +1,12 @@
 # syntax=docker/dockerfile:1
+FROM node:22-bookworm-slim AS nutri-build
+WORKDIR /nutri
+COPY integrations/nutri-mcp/upstream/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY integrations/nutri-mcp/upstream/tsconfig.json ./
+COPY integrations/nutri-mcp/upstream/src ./src
+RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM python:3.12-slim-bookworm AS dependencies
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     HOME=/home/habitly MEAL_DATA_DIR=/data/meals HABITLY_STATE_DIR=/data/state \
@@ -6,6 +14,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 RUN groupadd --gid 1000 habitly && useradd --uid 1000 --gid habitly --create-home habitly \
     && mkdir -p /data/meals /data/state \
     && chown -R habitly:habitly /data /home/habitly
+COPY --from=nutri-build /usr/local/bin/node /usr/local/bin/node
+COPY --from=nutri-build /nutri /opt/nutri-mcp
+ENV HABITLY_NUTRI_MCP_DIR=/opt/nutri-mcp
 WORKDIR /app
 COPY docker/runtime-requirements.txt /app/docker/runtime-requirements.txt
 RUN pip install --no-cache-dir -r docker/runtime-requirements.txt

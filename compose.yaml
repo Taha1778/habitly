@@ -16,6 +16,10 @@ x-common: &common
     HABITLY_BACKEND_URL: http://backend:8765
     HABITLY_PUBLIC_URL: ${HABITLY_PUBLIC_URL:-}
     HABITLY_HOT_RELOAD: "0"
+    HABITLY_NUTRI_MCP_ENABLED: ${HABITLY_NUTRI_MCP_ENABLED:-1}
+    USDA_API_KEY: ${USDA_API_KEY:-}
+    NUTRITIONIX_APP_ID: ${NUTRITIONIX_APP_ID:-}
+    NUTRITIONIX_APP_KEY: ${NUTRITIONIX_APP_KEY:-}
   volumes: &data
     - meals:/data/meals
     - state:/data/state

@@ -63,3 +63,4 @@ automation/meal-analysis-antigravity.conf
 automation/meal-logger-README.md
 setup_auth.py
 public/login.html
+integrations/nutri-mcp/upstream/dist/

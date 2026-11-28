@@ -105,3 +105,7 @@ Back up both meal and app-state volumes together, including photos and InBody up
 ## Testing and known limits
 
 The application checks live under `checks/`; Docker checks use an isolated Compose project and synthetic data. Existing test reports are historical evidence for the exact revision they describe. Authentication to a real Antigravity account, live Web Push display, physical iPhone microphone/camera permissions and a complete health-data migration require environment-specific validation. See `docs/DOCKER.md` for reproducible deployment and container checks.
+
+## Ingredient and recipe nutrition
+
+The Antigravity nutrition skill now uses a pinned Nutri-MCP build with three read-only food tools: name search, normalized food macros and quantity-aware recipe totals. Meal descriptions and foods identified from photos feed the ingredient lookup. Only food queries/IDs and quantities go to food providers. The runtime exposes these tools through an eager workspace allowlist while preserving command, file-write and unrelated MCP restrictions. USDA credentials are runtime-only; limited demo access is unsuitable for normal operation. See [nutrition integration](NUTRI_MCP.md) for source provenance, upstream corrections and setup.

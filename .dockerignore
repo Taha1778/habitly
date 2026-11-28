@@ -35,3 +35,5 @@ automation/*.before-antigravity
 automation/*.live-backup-*
 automation/meal-analysis-antigravity.conf
 automation/meal-logger-README.md
+**/node_modules
+integrations/nutri-mcp/upstream/dist
